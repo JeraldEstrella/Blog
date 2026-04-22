@@ -5,26 +5,33 @@ const PostRoute = express.Router();
 
 PostRoute.post('/upload-post', async (req, res) => {
   try {
-    const { username, title, category, author, description, content } =
-      req.body;
     const image = req?.file;
+    const { title, category, description, content } = req.body;
 
-    if (!title || !category || !author || !description || !content) {
-      res.status(400).json({ error: 'All fields required!' });
+    if (!title || !category || !description || !content) {
+      return res.status(400).json({ error: 'All fields required!' });
     }
+
+    const token = req.cookies['sb-access-token'];
+
+    if (!token) {
+      return res.status(401).json({ error: 'No auth token' });
+    }
+
+    const { data: user } = await supabase.auth.getUser(token);
+
+    if (!user?.user?.id)
+      return res.status(400).json({ error: 'Cannot find userId' });
 
     const { data, error } = await supabase.from('posts').insert([
       {
-        username: username,
         title: title,
+        author_id: user.user.id,
         category: category,
-        author: author,
         description: description,
         content: content,
       },
     ]);
-
-    console.log(error);
 
     if (error) {
       return res.status(400).json({ error: error.message });
